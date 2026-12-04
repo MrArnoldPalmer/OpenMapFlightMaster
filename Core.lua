@@ -230,9 +230,11 @@ local function Open()
     if not OM then return Bail("OpenMapAPI not found") end
     if not WorldMapFrame then return Bail("WorldMapFrame not loaded") end
 
+    st.step = "reading flight points"
     ns.Nodes.Scan()
     if #ns.Nodes.list == 0 then return Bail("no flight points found") end
 
+    st.step = "hiding the standard flight map"
     HookWorldMap()
     HideTaxiFrame()
     st.active = true
@@ -240,14 +242,15 @@ local function Open()
     st.shownByUs = not WorldMapFrame:IsShown()
     ns.Log(format("opening: %d flight points, map already shown=%s", #ns.Nodes.list, tostring(not st.shownByUs)))
 
+    st.step = "showing the world map"
     if db.layout == "dock" and type(OM.HoldWindow) == "function" then
         OM.HoldWindow(ADDON, true)
         st.held = true
     end
 
     if st.shownByUs then
-        local here = C_Map.GetBestMapForUnit("player")
-        if here then WorldMapFrame:SetMapID(here) end
+        -- (no SetMapID first: on a map not yet laid out, setting its map resets its zoom while its
+        -- size is still 0, the "Scale must be > 0" error. Blizzard's map shows your own zone itself)
         if not ShowMap() then
             -- (one more go next frame, once whatever the failed show set up has settled)
             C_Timer.After(0, function()
@@ -259,7 +262,9 @@ local function Open()
     end
     if st.held then ApplyDock() end
 
+    st.step = "adding the standard map button"
     SwitchButton():Show()
+    st.step = "taking over the flight icons"
     st.mode = "waiting"
     ns.Hook.Attach(function(ok)
         if not st.active then return end
@@ -293,8 +298,9 @@ function ns.TryOpen(frames)
         return
     end
     ns.Log(format("taxi window ready after %d frames", frames))
+    ns.state.step = "starting"
     local ok, err = pcall(Open)
-    if not ok then GiveUp("error while opening: " .. tostring(err)) end
+    if not ok then GiveUp("error while " .. tostring(ns.state.step) .. ": " .. tostring(err)) end
 end
 
 -- Puts everything back. Does not end the taxi interaction by itself, so it also
