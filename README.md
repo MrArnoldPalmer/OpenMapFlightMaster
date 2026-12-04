@@ -42,6 +42,7 @@ After that, `/reload` picks up code changes.
 | `/omfm layout openmap\|dock` | Leave the map where OpenMap puts it, or dock it with OpenMap's `HoldWindow` |
 | `/omfm size <w> <h>` | Size of the docked map |
 | `/omfm status` | Diagnostics, including the last error |
+| `/omfm log` | The recent steps at flight masters, for troubleshooting |
 | `/omfm debug` | Print debug messages |
 | `/omfm forget` | Clear measured flight times |
 

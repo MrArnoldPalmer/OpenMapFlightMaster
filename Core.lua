@@ -24,6 +24,14 @@ function ns.Debug(...)
     if ns.db and ns.db.debug then ns.Print("|cff999999[debug]|r", ...) end
 end
 
+-- A short trace of what happened at the last few flight masters (/omfm log).
+local trace = {}
+function ns.Log(msg)
+    trace[#trace + 1] = format("%.2f %s", GetTime(), msg)
+    if #trace > 40 then table.remove(trace, 1) end
+    ns.Debug(msg)
+end
+
 -- OpenMap's public API, or nil if it's missing or a major version we don't know.
 function ns.OM()
     local OM = _G.OpenMapAPI
@@ -68,7 +76,9 @@ local function HookTaxiFrame()
     if taxiHooked or not TaxiFrame then return end
     taxiHooked = true
     TaxiFrame:HookScript("OnShow", function()
-        if WantTakeover() then HideTaxiFrame() end
+        local want = WantTakeover()
+        ns.Log("taxi window shown, takeover=" .. tostring(want))
+        if want then HideTaxiFrame() end
     end)
 end
 
@@ -137,19 +147,56 @@ local function HookWorldMap()
     if mapHooked or not WorldMapFrame then return end
     mapHooked = true
     -- Closing the world map while it's acting as the flight map closes the flight master too.
+    -- Except right after we opened it: the map can be hidden by its own layout code the first
+    -- time it shows in a session, so then it's shown again instead (once).
     WorldMapFrame:HookScript("OnHide", function()
         local st = ns.state
-        if st.active and not st.closing then
-            ns.Close()
-            CloseTaxiMap()
+        if not st.active or st.closing then return end
+        if st.openedAt and GetTime() - st.openedAt < 1.5 and not st.reshown and st.taxiOpen then
+            st.reshown = true
+            ns.Log("map hid itself right after opening; showing it again")
+            C_Timer.After(0, function()
+                if st.active and st.taxiOpen and not WorldMapFrame:IsShown() and not InCombatLockdown() then
+                    WorldMapFrame:Show()
+                end
+            end)
+            return
         end
+        ns.Log("map closed by the player; closing the flight master")
+        ns.Close()
+        CloseTaxiMap()
     end)
 end
 
 local function Bail(reason)
     ns.state.lastOpen = reason
-    ns.Debug(reason)
+    ns.Log("not taking over: " .. reason)
     RestoreTaxiFrame()
+end
+
+-- Something went wrong: put the standard flight map back so the player is never left with nothing.
+local function GiveUp(reason)
+    ns.Log("giving up: " .. reason)
+    ns.state.lastOpen = "gave up: " .. reason
+    if ns.UI then ns.UI.lastError = reason end
+    ns.state.suppressed = true
+    ns.Close()
+    RestoreTaxiFrame()
+    ns.Print("couldn't open OpenMap here, so the standard flight map is shown. /omfm log has the details.")
+end
+
+-- If the map still isn't up a moment after opening, try once more, then fall back.
+local function Watchdog(attempt)
+    local st = ns.state
+    if not (st.active and st.taxiOpen) then return end
+    if WorldMapFrame:IsShown() then return end
+    if attempt == 1 and not InCombatLockdown() then
+        ns.Log("map not showing after opening; trying again")
+        WorldMapFrame:Show()
+        C_Timer.After(0.5, function() Watchdog(2) end)
+    else
+        GiveUp("the world map wouldn't stay open")
+    end
 end
 
 local function Open()
@@ -167,7 +214,9 @@ local function Open()
     HookWorldMap()
     HideTaxiFrame()
     st.active = true
+    st.openedAt, st.reshown = GetTime(), false
     st.shownByUs = not WorldMapFrame:IsShown()
+    ns.Log(format("opening: %d flight points, map already shown=%s", #ns.Nodes.list, tostring(not st.shownByUs)))
 
     if db.layout == "dock" and type(OM.HoldWindow) == "function" then
         OM.HoldWindow(ADDON, true)
@@ -192,9 +241,10 @@ local function Open()
             ns.Pins.Show()
         end
         st.lastOpen = "opened with " .. st.mode
-        ns.Debug(st.lastOpen)
+        ns.Log(st.lastOpen)
     end)
     if db.center then C_Timer.After(0.05, function() ns.CenterOnCurrent() end) end
+    C_Timer.After(1, function() Watchdog(1) end)
 end
 
 -- Wait (up to ~half a second) for the taxi window and its nodes to be ready, then take over.
@@ -213,7 +263,9 @@ function ns.TryOpen(frames)
         end
         return
     end
-    Open()
+    ns.Log(format("taxi window ready after %d frames", frames))
+    local ok, err = pcall(Open)
+    if not ok then GiveUp("error while opening: " .. tostring(err)) end
 end
 
 -- Puts everything back. Does not end the taxi interaction by itself, so it also
@@ -294,9 +346,11 @@ events:SetScript("OnEvent", function(_, event, arg1)
     elseif event == "PLAYER_LOGIN" then
         HookTaxiFrame()
     elseif event == "TAXIMAP_OPENED" then
+        ns.Log("TAXIMAP_OPENED")
         ns.state.taxiOpen = true
         ns.TryOpen()
     elseif event == "TAXIMAP_CLOSED" then
+        ns.Log("TAXIMAP_CLOSED")
         ns.state.taxiOpen = false
         ns.state.suppressed = false
         ns.Close()
@@ -370,6 +424,9 @@ SlashCmdList.OPENMAPFLIGHTMASTER = function(msg)
         ns.Print("debug", db.debug and "on" or "off")
     elseif cmd == "status" then
         Status()
+    elseif cmd == "log" then
+        ns.Print(#trace == 0 and "log is empty" or "recent steps:")
+        for _, line in ipairs(trace) do print("  " .. line) end
     elseif cmd == "forget" then
         wipe(db.times)
         ns.Print("measured flight times cleared")
@@ -380,6 +437,6 @@ SlashCmdList.OPENMAPFLIGHTMASTER = function(msg)
         print("  /omfm icons [on|off]  - use OpenMap's own flight icons (off: our own)")
         print("  /omfm center [on|off], /omfm zoom <n>  - where the map opens")
         print("  /omfm layout openmap | dock, /omfm size <w> <h>")
-        print("  /omfm status, /omfm debug, /omfm forget")
+        print("  /omfm status, /omfm log, /omfm debug, /omfm forget")
     end
 end
