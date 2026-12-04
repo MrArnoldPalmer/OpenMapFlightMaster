@@ -1,0 +1,17 @@
+## Interface: 16001
+## Title: OpenMap Flight Master
+## Notes: Shows your full OpenMap world map (Questie and all overlays included) at flight masters. Click a flight point to fly.
+## Author: Mitchell
+## X-License: MIT
+## X-Website: https://github.com/MrArnoldPalmer/OpenMapFlightMaster
+## Version: 0.3.0
+## Dependencies: OpenMap
+## OptionalDeps: Questie
+## SavedVariables: OpenMapFlightMasterDB
+
+Core.lua
+Nodes.lua
+Times.lua
+UI.lua
+Pins.lua
+Hook.lua

@@ -1,0 +1,5 @@
+package-as: OpenMapFlightMaster
+
+ignore:
+  - docs
+  - README.md
