@@ -142,6 +142,28 @@ end
 ---------------------------------------------------------------------------
 -- Open / close
 ---------------------------------------------------------------------------
+-- Shows the world map ourselves (ShowUIPanel would close the flight master's window). The first
+-- time in a session the game's window manager hasn't placed the map yet, so it has no size, and
+-- Blizzard's zoom code then tries a scale of 0 ("Scale must be > 0"). So anchor it first if it has
+-- no place. Returns false (and the error) if showing it failed, with the map hidden again.
+local function ShowMap()
+    local points, left, width = WorldMapFrame:GetNumPoints(), WorldMapFrame:GetLeft(), WorldMapFrame:GetWidth() or 0
+    ns.Log(format("showing map: points=%d left=%s width=%.0f", points, tostring(left and math.floor(left)), width))
+    if points == 0 or not left then
+        ns.Log("map had no place on screen yet; anchoring it to the middle first")
+        WorldMapFrame:ClearAllPoints()
+        WorldMapFrame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+    end
+    local ok, err = pcall(WorldMapFrame.Show, WorldMapFrame)
+    if ok then return true end
+    ns.Log("showing the map failed: " .. tostring(err))
+    local st = ns.state
+    st.closing = true                -- (not the player closing it)
+    pcall(WorldMapFrame.Hide, WorldMapFrame)
+    st.closing = false
+    return false, err
+end
+
 local mapHooked = false
 local function HookWorldMap()
     if mapHooked or not WorldMapFrame then return end
@@ -157,7 +179,7 @@ local function HookWorldMap()
             ns.Log("map hid itself right after opening; showing it again")
             C_Timer.After(0, function()
                 if st.active and st.taxiOpen and not WorldMapFrame:IsShown() and not InCombatLockdown() then
-                    WorldMapFrame:Show()
+                    ShowMap()
                 end
             end)
             return
@@ -192,7 +214,7 @@ local function Watchdog(attempt)
     if WorldMapFrame:IsShown() then return end
     if attempt == 1 and not InCombatLockdown() then
         ns.Log("map not showing after opening; trying again")
-        WorldMapFrame:Show()
+        ShowMap()
         C_Timer.After(0.5, function() Watchdog(2) end)
     else
         GiveUp("the world map wouldn't stay open")
@@ -226,7 +248,14 @@ local function Open()
     if st.shownByUs then
         local here = C_Map.GetBestMapForUnit("player")
         if here then WorldMapFrame:SetMapID(here) end
-        WorldMapFrame:Show()
+        if not ShowMap() then
+            -- (one more go next frame, once whatever the failed show set up has settled)
+            C_Timer.After(0, function()
+                if not (st.active and st.taxiOpen) or WorldMapFrame:IsShown() then return end
+                local ok, err = ShowMap()
+                if not ok then GiveUp("error while showing the map: " .. tostring(err)) end
+            end)
+        end
     end
     if st.held then ApplyDock() end
 
