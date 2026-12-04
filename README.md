@@ -52,6 +52,16 @@ The standard flight window is made invisible but kept open, because closing it e
 
 Because this relies on details inside OpenMap rather than its public API, a future OpenMap update could change them. The fallback icons cover that case. See [docs/plan.md](docs/plan.md) for the design notes and roadmap.
 
+## Releasing
+
+The version lives in one place, the `## Version:` line of `OpenMapFlightMaster.toc`.
+
+1. Bump that line in the same change as the code it ships with, and merge it to `main`.
+2. The Release workflow checks that every Lua file parses and every file in the TOC exists, then sees a version with no `v<version>` tag yet. It packages the addon and publishes a GitHub release with that tag and the zip attached.
+3. CurseForge's packager sees the new tag through a webhook on this repository and publishes the same version there, using `.pkgmeta`.
+
+Pushes that don't change the version only run the checks. Pull requests run the checks too.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).

@@ -4,3 +4,4 @@ ignore:
   - docs
   - README.md
   - media
+  - .github
