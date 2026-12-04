@@ -1,85 +1,53 @@
-# Checks every push and pull request, and on main publishes a GitHub release
-# whenever the TOC's "## Version:" is one that hasn't been released yet.
-# The release's tag (vX.Y.Z) is what CurseForge's packager picks up.
+# On every push to main, release-please reads the Conventional Commits since the
+# last release and keeps a release PR up to date: it bumps the version (in the
+# TOC too) and adds to CHANGELOG.md. Merging that PR tags vX.Y.Z and publishes a
+# GitHub release, and this workflow attaches the packaged zip to it.
+# CurseForge's packager builds its own file from the new tag (repository webhook).
 name: Release
 
 on:
   push:
     branches: [main]
-  pull_request:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
+  pull-requests: write
 
 jobs:
-  check:
+  release-please:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-
-      - name: Install Lua 5.1
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua5.1
-
-      - name: Syntax check
-        run: |
-          for f in *.lua; do luac5.1 -p "$f"; done
-          echo "All Lua files parse."
-
-      - name: Every file in the TOC exists
-        run: |
-          missing=0
-          while IFS= read -r line; do
-            line="${line%$'\r'}"
-            case "$line" in ''|'#'*) continue ;; esac
-            if [ ! -f "$line" ]; then echo "::error::TOC lists $line, which doesn't exist"; missing=1; fi
-          done < OpenMapFlightMaster.toc
-          exit $missing
-
-  release:
-    needs: check
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
+      - id: release
+        uses: googleapis/release-please-action@v4
         with:
-          fetch-depth: 0
+          # A token other than GITHUB_TOKEN lets the release PR run the required
+          # checks (GitHub doesn't start workflows for PRs opened by GITHUB_TOKEN).
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || github.token }}
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
 
-      - name: Read version from the TOC
-        id: version
-        run: |
-          version=$(sed -n 's/^## Version: *//p' OpenMapFlightMaster.toc | tr -d '\r' | head -1)
-          if [ -z "$version" ]; then echo "::error::No '## Version:' line in the TOC"; exit 1; fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=v$version" >> "$GITHUB_OUTPUT"
-          if git rev-parse -q --verify "refs/tags/v$version" >/dev/null; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-            echo "v$version is already released; nothing to do."
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
+      - uses: actions/checkout@v4
+        if: steps.release.outputs.release_created == 'true'
 
       - name: Package
-        if: steps.version.outputs.exists == 'false'
+        if: steps.release.outputs.release_created == 'true'
         run: |
+          version="${{ steps.release.outputs.version }}"
           mkdir -p build/OpenMapFlightMaster
           git archive HEAD | tar -x -C build/OpenMapFlightMaster
           # the same files .pkgmeta leaves out of CurseForge packages
           cd build/OpenMapFlightMaster
-          rm -rf .github .gitignore .pkgmeta docs media README.md
+          rm -rf .github .gitignore .pkgmeta docs media README.md CHANGELOG.md \
+            release-please-config.json .release-please-manifest.json version.txt
           cd ..
-          zip -qr "OpenMapFlightMaster-${{ steps.version.outputs.version }}.zip" OpenMapFlightMaster
-          unzip -l "OpenMapFlightMaster-${{ steps.version.outputs.version }}.zip"
+          zip -qr "OpenMapFlightMaster-$version.zip" OpenMapFlightMaster
+          unzip -l "OpenMapFlightMaster-$version.zip"
 
-      - name: Create the GitHub release
-        if: steps.version.outputs.exists == 'false'
+      - name: Attach the zip to the release
+        if: steps.release.outputs.release_created == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" \
-            "build/OpenMapFlightMaster-${{ steps.version.outputs.version }}.zip" \
-            --target "$GITHUB_SHA" \
-            --title "${{ steps.version.outputs.version }}" \
-            --generate-notes
+          gh release upload "${{ steps.release.outputs.tag_name }}" \
+            "build/OpenMapFlightMaster-${{ steps.release.outputs.version }}.zip" --clobber

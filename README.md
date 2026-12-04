@@ -52,15 +52,17 @@ The standard flight window is made invisible but kept open, because closing it e
 
 Because this relies on details inside OpenMap rather than its public API, a future OpenMap update could change them. The fallback icons cover that case. See [docs/plan.md](docs/plan.md) for the design notes and roadmap.
 
-## Releasing
+## Contributing and releases
 
-The version lives in one place, the `## Version:` line of `OpenMapFlightMaster.toc`.
+Changes go through pull requests into `main`, which is protected: a pull request needs the Lua checks to pass and a title that follows [Conventional Commits](https://www.conventionalcommits.org/), because pull requests are squash merged and the title becomes the commit on `main`. For example:
 
-1. Bump that line in the same change as the code it ships with, and merge it to `main`.
-2. The Release workflow checks that every Lua file parses and every file in the TOC exists, then sees a version with no `v<version>` tag yet. It packages the addon and publishes a GitHub release with that tag and the zip attached.
-3. CurseForge's packager sees the new tag through a webhook on this repository and publishes the same version there, using `.pkgmeta`.
+- `feat: add a search box for flight points` (a new feature, bumps the minor version)
+- `fix: keep the current flight master red after a refresh` (a bug fix, bumps the patch version)
+- `docs:`, `chore:`, `ci:`, `refactor:` and the like don't trigger a release on their own
 
-Pushes that don't change the version only run the checks. Pull requests run the checks too.
+Releases are automated with [release-please](https://github.com/googleapis/release-please). After each merge it opens or updates a release pull request that bumps the version in `OpenMapFlightMaster.toc` and adds the new entries to `CHANGELOG.md`. Merging that pull request tags `vX.Y.Z`, publishes a GitHub release with the packaged zip, and CurseForge's packager publishes the same version there from the tag.
+
+Don't edit the `## Version:` line by hand. release-please owns it.
 
 ## License
 

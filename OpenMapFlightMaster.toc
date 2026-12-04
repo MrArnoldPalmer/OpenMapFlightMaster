@@ -5,7 +5,9 @@
 ## X-License: MIT
 ## X-Website: https://github.com/MrArnoldPalmer/OpenMapFlightMaster
 ## X-Curse-Project-ID: 1851725
+# x-release-please-start-version
 ## Version: 0.3.2
+# x-release-please-end
 ## Dependencies: OpenMap
 ## OptionalDeps: Questie
 ## SavedVariables: OpenMapFlightMasterDB
