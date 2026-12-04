@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+  <defs>
+    <clipPath id="tile"><rect x="0" y="0" width="400" height="400" rx="56"/></clipPath>
+  </defs>
+  <g clip-path="url(#tile)">
+    <!-- night sky -->
+    <rect width="400" height="400" fill="#1d2a3a"/>
+    <circle cx="62" cy="58" r="3" fill="#cfd8e3"/>
+    <circle cx="330" cy="44" r="2.5" fill="#cfd8e3"/>
+    <circle cx="352" cy="120" r="2" fill="#cfd8e3"/>
+    <circle cx="40" cy="150" r="2" fill="#cfd8e3"/>
+    <circle cx="210" cy="30" r="2" fill="#cfd8e3"/>
+
+    <!-- folded map, three panels -->
+    <g transform="translate(200 228) rotate(-6) translate(-150 -112)">
+      <polygon points="0,14 100,0 100,224 0,238" fill="#e9d6a8"/>
+      <polygon points="100,0 200,14 200,238 100,224" fill="#d8c08a"/>
+      <polygon points="200,14 300,0 300,224 200,238" fill="#e9d6a8"/>
+      <!-- land -->
+      <path d="M18,60 C40,40 78,52 86,78 C94,104 70,120 76,146 C82,170 58,190 34,180 C14,172 22,140 14,118 C8,96 6,74 18,60 Z" fill="#9cb77a"/>
+      <path d="M150,40 C176,30 194,52 188,74 C182,96 160,94 150,110 C140,126 122,118 120,98 C118,76 128,48 150,40 Z" fill="#a9c286"/>
+      <path d="M226,120 C252,104 286,112 290,140 C294,168 272,196 246,198 C222,200 206,180 210,158 C212,140 214,128 226,120 Z" fill="#9cb77a"/>
+      <!-- fold shading -->
+      <polygon points="100,0 112,2 112,226 100,224" fill="#000" opacity="0.10"/>
+      <polygon points="200,14 212,12 212,236 200,238" fill="#000" opacity="0.08"/>
+      <polygon points="0,14 300,0 300,224 0,238" fill="none" stroke="#6b5530" stroke-width="5" stroke-linejoin="round"/>
+      <!-- flight route -->
+      <path d="M52,150 C92,40 196,30 252,150" fill="none" stroke="#6b3f12" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 16"/>
+      <!-- start: red marker -->
+      <circle cx="52" cy="150" r="17" fill="#d23b2f" stroke="#4a1410" stroke-width="5"/>
+      <circle cx="52" cy="150" r="6" fill="#fbe3c8"/>
+      <!-- destination: green marker -->
+      <circle cx="252" cy="150" r="17" fill="#3fa34d" stroke="#173d1c" stroke-width="5"/>
+      <circle cx="252" cy="150" r="6" fill="#e5f6dc"/>
+    </g>
+
+    <!-- crescent moon -->
+    <circle cx="318" cy="86" r="34" fill="#f4ecd2"/>
+    <circle cx="334" cy="74" r="30" fill="#1d2a3a"/>
+  </g>
+</svg>
